@@ -29,7 +29,6 @@ to improve password security.
 This project is for educational purposes and
 runs locally on your own machine.
 
-
 ## Week 2 – PassGuard Password Checker
 
 ### New Features
@@ -52,7 +51,6 @@ runs locally on your own machine.
    `python passguard.py`
 3. Run tests:
    `pytest -v`
-
 ### Project Files
 - `passguard.py` – Main password checker.
 - `common.txt` – List of common passwords.
