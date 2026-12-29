@@ -1,57 +1,148 @@
 
-import getpass
+import math
+import re
+import string
+from pathlib import Path
 
-def check_length(pw):
-    return len(pw) >= 12
+# Load common passwords
+def load_common_passwords():
+    file_path = Path(__file__).parent / "common.txt"
 
-def check_lowercase(pw):
-    return any(c.islower() for c in pw)
+    if file_path.exists():
+        with open(file_path, "r") as file:
+            return [word.strip().lower() for word in file]
 
-def check_uppercase(pw):
-    return any(c.isupper() for c in pw)
+    return ["password", "123456", "qwerty", "abc123"]
 
-def check_digit(pw):
-    return any(c.isdigit() for c in pw)
 
-def check_symbol(pw):
-    return any(not c.isalnum() and not c.isspace() for c in pw)
+COMMON_PASSWORDS = load_common_passwords()
 
-def check_password(pw):
-    score = 0
-    tips = []
+# Calculate password entropy
+def calculate_entropy(password):
+    pool_size = 0
 
-    checks = [
-        (check_length(pw), "Use at least 12 characters"),
-        (check_lowercase(pw), "Add a lowercase letter"),
-        (check_uppercase(pw), "Add an uppercase letter"),
-        (check_digit(pw), "Add at least one number"),
-        (check_symbol(pw), "Add at least one symbol")
+    if any(c.islower() for c in password):
+        pool_size += 26
+    if any(c.isupper() for c in password):
+        pool_size += 26
+    if any(c.isdigit() for c in password):
+        pool_size += 10
+    if any(c in string.punctuation for c in password):
+        pool_size += len(string.punctuation)
+
+    if pool_size == 0:
+        return 0
+
+    return len(password) * math.log2(pool_size)
+
+
+# Check common passwords and dictionary words
+def check_common_password(password):
+    password_lower = password.lower()
+
+    if password_lower in COMMON_PASSWORDS:
+        return True
+
+    return any(
+        word in password_lower
+        for word in COMMON_PASSWORDS
+        if len(word) >= 4
+    )
+
+
+# Detect keyboard sequences
+def check_keyboard_sequence(password):
+    sequences = [
+        "qwerty", "asdf", "zxcv",
+        "1234", "4321", "qwert",
+        "7890", "abcd"
     ]
 
-    for passed, tip in checks:
-        if passed:
-            score += 1
-        else:
-            tips.append(tip)
+    password_lower = password.lower()
 
-    if score <= 2:
+    return any(seq in password_lower for seq in sequences)
+
+
+# Detect repeated characters
+def check_repeated_characters(password):
+    return bool(re.search(r"(.)\1{2,}", password))
+
+
+# Detect years like 2004 or 2024
+def check_year_pattern(password):
+    return bool(re.search(r"(19\d{2}|20\d{2})", password))
+
+
+# Calculate password score
+def calculate_score(password):
+    score = 0
+
+    if len(password) >= 8:
+        score += 1
+    if any(c.islower() for c in password):
+        score += 1
+    if any(c.isupper() for c in password):
+        score += 1
+    if any(c.isdigit() for c in password):
+        score += 1
+    if any(c in string.punctuation for c in password):
+        score += 1
+
+    return score
+
+
+# Get password strength
+def check_password(password):
+    entropy = calculate_entropy(password)
+    score = calculate_score(password)
+    warnings = []
+
+    if check_common_password(password):
+        warnings.append("Common password or dictionary word detected")
+
+    if check_keyboard_sequence(password):
+        warnings.append("Keyboard or number sequence detected")
+
+    if check_repeated_characters(password):
+        warnings.append("Repeated characters detected")
+
+    if check_year_pattern(password):
+        warnings.append("Year pattern detected")
+
+    # Reduce score for detected patterns
+    score = max(0, score - len(warnings))
+
+    if score <= 2 or entropy < 28:
         strength = "Weak"
-    elif score <= 4:
+    elif score <= 3 or entropy < 50:
         strength = "Medium"
     else:
         strength = "Strong"
 
-    print("\nPassword Strength:", strength)
-    print("Score:", score, "/ 5")
+    return {
+        "strength": strength,
+        "score": score,
+        "entropy": round(entropy, 2),
+        "warnings": warnings
+    }
 
-    if tips:
-        print("\nSuggestions:")
-        for tip in tips:
-            print("-", tip)
+
+# Main program
+if __name__ == "__main__":
+    password = input("Enter your password: ")
+
+    result = check_password(password)
+
+    print("\n----- PassGuard Password Report -----")
+    print("Password Strength:", result["strength"])
+    print("Score:", result["score"], "/ 5")
+    print("Estimated Entropy:", result["entropy"], "bits")
+
+    if result["warnings"]:
+        print("\nWarnings:")
+        for warning in result["warnings"]:
+            print("-", warning)
     else:
-        print("Great! All basic checks passed.")
+        print("No common patterns detected!")
 
-print("===== PASSGUARD =====")
-password = getpass.getpass("Enter your password: ")
-
-check_password(password)
+    print("-------------------------------------")
